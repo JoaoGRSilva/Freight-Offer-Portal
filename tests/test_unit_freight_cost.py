@@ -41,6 +41,19 @@ def tabelas_custos(monkeypatch):
         },
     )
 
+    monkeypatch.setattr(
+        freight_cost,
+        "get_cost_parameters",
+        lambda: {
+            "antt": freight_cost.antt,
+            "fuel_prices": freight_cost.preco_gasolina_max,
+            "consumption": freight_cost.consumo_tabela,
+        },
+    )
+
+
+
+
 
 def test_calcular_custos_com_um_trecho(tabelas_custos):
     resultado = freight_cost.calcular_custos(

@@ -13,11 +13,16 @@ from services.freight_repository import inicializar_banco
 from services.user_repository import initialize_users, get_user
 from services.plant_repository import seed_plants_from_config
 from services.access_control import require_freight_access
+from services.cost_settings import initialize_cost_settings
 
 load_dotenv()
+
 inicializar_banco()
 initialize_users()
-seed_plants_from_config()  # só popula se a tabela `plants` estiver vazia
+seed_plants_from_config()
+initialize_cost_settings()
+
+
 app = Flask(__name__)
 app.config["TEMPLATES_AUTO_RELOAD"] = True
 app.config["EXPLAIN_TEMPLATE_LOADING"] = True

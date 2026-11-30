@@ -1,11 +1,10 @@
 import requests
-import json
 import os
 from typing import Dict, Optional
 
 class WeatherAPI:
     def __init__(self, api_key: str):
-        self.api_key = os.environ('WEATHER_KEY')
+        self.api_key = api_key
         self.base_url = "https://api.weatherapi.com/v1"
         
     def _make_request(self, endpoint: str, params: Dict) -> Optional[Dict]:
@@ -53,4 +52,14 @@ class WeatherAPI:
         }
 
 
-weather = WeatherAPI(key)
+api_key = (os.getenv("WEATHER_KEY") or "").strip()
+
+if api_key:
+    weather = WeatherAPI(api_key)
+else:
+    class WeatherUnavailable:
+
+        def get_current_weather(self, location: str) -> Optional[Dict]:
+            return None
+
+    weather = WeatherUnavailable()

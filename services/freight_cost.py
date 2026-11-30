@@ -1,6 +1,8 @@
+
 """Custos de referência. Calcula ANTT e mercado."""
 
 from analytics.truck import antt, consumo_tabela, preco_gasolina_max
+from services.cost_settings import get_cost_parameters
 
 
 def calcular_custos(
@@ -10,12 +12,18 @@ def calcular_custos(
     categoria: str,
     trechos: list[dict]
 ) -> dict:
+    # Busca os parâmetros atuais. Em produção, vêm do settings.db.
+    parametros = get_cost_parameters()
+
+    tabela_antt = parametros["antt"]
+    precos_combustivel = parametros["fuel_prices"]
+    tabela_consumo = parametros["consumption"]
 
     # =========================
     # DADOS ANTT
     # =========================
 
-    dados_antt = antt[eixos]
+    dados_antt = tabela_antt[eixos]
 
     ccd = dados_antt["ccd"]
     cc = dados_antt["cc"]
@@ -24,7 +32,7 @@ def calcular_custos(
     # PREÇO DO COMBUSTÍVEL
     # =========================
 
-    preco_litro = preco_gasolina_max[uf]
+    preco_litro = precos_combustivel[uf]
 
     # =========================
     # DISTÂNCIA E COMBUSTÍVEL
@@ -34,11 +42,10 @@ def calcular_custos(
     litros_totais = 0
 
     for trecho in trechos:
-
         distancia = trecho["distancia_km"]
         pavimento = trecho["pavimento"]
 
-        consumo = consumo_tabela[
+        consumo = tabela_consumo[
             (categoria, eixos, pavimento)
         ]
 
@@ -54,7 +61,6 @@ def calcular_custos(
     # =========================
 
     valor_antt = ccd * distancia_total + cc
-
     valor_mercado = custo_combustivel / 0.415
 
     return {
