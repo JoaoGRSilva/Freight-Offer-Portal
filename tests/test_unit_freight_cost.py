@@ -3,13 +3,10 @@ import pytest
 
 from services import freight_cost
 
-
 @pytest.fixture
 def tabelas_custos(monkeypatch):
-    monkeypatch.setattr(
-        freight_cost,
-        "antt",
-        {
+    parametros = {
+        "antt": {
             4: {
                 "ccd": 2.50,
                 "cc": 150.00,
@@ -19,40 +16,26 @@ def tabelas_custos(monkeypatch):
                 "cc": 200.00,
             },
         },
-    )
-
-    monkeypatch.setattr(
-        freight_cost,
-        "preco_gasolina_max",
-        {
+        "fuel_prices": {
             "SP": 6.00,
             "MG": 6.50,
         },
-    )
-
-    monkeypatch.setattr(
-        freight_cost,
-        "consumo_tabela",
-        {
+        "consumption": {
             ("graneleiro", 4, "asfalto"): 2.0,
             ("graneleiro", 4, "terra"): 1.0,
             ("graneleiro", 6, "asfalto"): 1.5,
             ("sider", 4, "asfalto"): 2.5,
         },
-    )
+        "market_diesel_share": 0.41,
+    }
 
     monkeypatch.setattr(
         freight_cost,
         "get_cost_parameters",
-        lambda: {
-            "antt": freight_cost.antt,
-            "fuel_prices": freight_cost.preco_gasolina_max,
-            "consumption": freight_cost.consumo_tabela,
-        },
+        lambda: parametros,
     )
 
-
-
+    return parametros
 
 
 def test_calcular_custos_com_um_trecho(tabelas_custos):
@@ -73,7 +56,7 @@ def test_calcular_custos_com_um_trecho(tabelas_custos):
     assert resultado["litros_totais"] == 50
     assert resultado["custo_combustivel"] == 300
     assert resultado["antt"] == 400
-    assert resultado["mercado"] == pytest.approx(300 / 0.415)
+    assert resultado["mercado"] == pytest.approx(300 / 0.41)
 
 
 def test_calcular_custos_com_multiplos_trechos(tabelas_custos):
@@ -99,7 +82,7 @@ def test_calcular_custos_com_multiplos_trechos(tabelas_custos):
     assert resultado["litros_totais"] == 100
     assert resultado["custo_combustivel"] == 600
     assert resultado["antt"] == 525
-    assert resultado["mercado"] == pytest.approx(600 / 0.415)
+    assert resultado["mercado"] == pytest.approx(600 / 0.41)
 
 
 def test_calcular_custos_com_lista_de_trechos_vazia(
@@ -141,7 +124,7 @@ def test_calcular_custos_utiliza_tabela_antt_dos_eixos(
     assert resultado["antt"] == pytest.approx(680)
     assert resultado["litros_totais"] == 100
     assert resultado["custo_combustivel"] == 650
-    assert resultado["mercado"] == pytest.approx(650 / 0.415)
+    assert resultado["mercado"] == pytest.approx(650 / 0.41)
 
 
 def test_calcular_custos_utiliza_categoria_do_caminhao(
@@ -162,7 +145,7 @@ def test_calcular_custos_utiliza_categoria_do_caminhao(
 
     assert resultado["litros_totais"] == 40
     assert resultado["custo_combustivel"] == 240
-    assert resultado["mercado"] == pytest.approx(240 / 0.415)
+    assert resultado["mercado"] == pytest.approx(240 / 0.41)
 
 
 def test_calcular_custos_utiliza_preco_de_combustivel_da_uf(
@@ -183,7 +166,7 @@ def test_calcular_custos_utiliza_preco_de_combustivel_da_uf(
 
     assert resultado["litros_totais"] == 50
     assert resultado["custo_combustivel"] == 325
-    assert resultado["mercado"] == pytest.approx(325 / 0.415)
+    assert resultado["mercado"] == pytest.approx(325 / 0.41)
 
 
 def test_calcular_custos_com_distancia_fracionada(
@@ -328,12 +311,13 @@ def test_calcular_custos_com_combinacao_inexistente(
         )
 
 
+
 def test_calcular_custos_com_consumo_zero(
     tabelas_custos,
     monkeypatch,
 ):
     monkeypatch.setitem(
-        freight_cost.consumo_tabela,
+        tabelas_custos["consumption"],
         ("graneleiro", 4, "asfalto"),
         0,
     )

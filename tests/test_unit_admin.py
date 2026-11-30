@@ -702,7 +702,56 @@ def test_toggle_plant_considera_qualquer_valor_diferente_de_1_inativo(
     assert chamadas == [False]
 
 
-def test_costs_identifica_rota_ainda_nao_implementada():
-    resultado = admin.costs()
 
-    assert resultado is None
+def test_costs_get_renderiza_pagina(
+    admin_client,
+    monkeypatch,
+    render_capture,
+):
+    _, client = admin_client
+
+    parametros = {
+        "antt": {
+            4: {"ccd": 2.50, "cc": 150.00},
+        },
+        "fuel_prices": {
+            "SP": 6.00,
+        },
+        "consumption": {
+            ("TRUCK", 4, "ASFALTO"): 2.5,
+        },
+        "market_diesel_share": 0.41,
+    }
+
+    monkeypatch.setattr(
+        admin,
+        "get_cost_parameters",
+        lambda: parametros,
+    )
+
+    response = client.get("/admin/costs")
+
+    assert response.status_code == 200
+
+    template, context = render_capture[-1]
+
+    assert template == "admin/costs.html"
+    assert context["error"] is None
+
+    assert context["antt_rows"] == [
+        {"eixos": 4, "ccd": 2.50, "cc": 150.00}
+    ]
+
+    assert context["fuel_rows"] == [
+        {"uf": "SP", "price": 6.00}
+    ]
+
+    assert context["consumption_rows"] == [
+        {
+            "index": 0,
+            "categoria": "TRUCK",
+            "eixos": 4,
+            "pavimento": "ASFALTO",
+            "consumption": 2.5,
+        }
+    ]

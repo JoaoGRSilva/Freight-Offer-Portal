@@ -4,6 +4,10 @@ from flask_login import current_user
 from routes.auth import validate_csrf
 from services.user_repository import list_users, save_user
 from services import plant_repository as plants_repo
+from services.cost_settings import (
+    get_cost_parameters,
+    update_cost_parameters,
+)
 
 admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
 
@@ -96,6 +100,112 @@ def toggle_plant(code):
 # ==========================================
 # PLANTAS
 # ==========================================
-@admin_bp.route('/costs', methods=['GET', 'POST'])
+
+def _costs_context(params, form=None):
+    """Organiza os parâmetros para exibição na tela."""
+
+    antt_rows = [
+        {
+            "eixos": eixos,
+            "ccd": form.get(f"antt_{eixos}_ccd", dados["ccd"]) if form else dados["ccd"],
+            "cc": form.get(f"antt_{eixos}_cc", dados["cc"]) if form else dados["cc"],
+        }
+        for eixos, dados in sorted(params["antt"].items())
+    ]
+
+    fuel_rows = [
+        {
+            "uf": uf,
+            "price": form.get(f"fuel_{uf}", price) if form else price,
+        }
+        for uf, price in sorted(params["fuel_prices"].items())
+    ]
+
+    consumption_rows = [
+        {
+            "index": index,
+            "categoria": categoria,
+            "eixos": eixos,
+            "pavimento": pavimento,
+            "consumption": (
+                form.get(f"consumption_{index}", value)
+                if form else value
+            ),
+        }
+        for index, ((categoria, eixos, pavimento), value)
+        in enumerate(sorted(params["consumption"].items()))
+    ]
+
+    diesel_share_percent = (
+        form.get(
+            "diesel_share_percent",
+            params["market_diesel_share"] * 100,
+        )
+        if form else params["market_diesel_share"] * 100
+    )
+
+    return {
+        "antt_rows": antt_rows,
+        "fuel_rows": fuel_rows,
+        "consumption_rows": consumption_rows,
+        "diesel_share_percent": diesel_share_percent
+    }
+
+
+import logging
+
+log = logging.getLogger(__name__)
+
+@admin_bp.route("/costs", methods=["GET", "POST"])
 def costs():
-    pass
+    params = get_cost_parameters()
+    error = None
+
+    if request.method == "POST":
+        validate_csrf()
+
+        try:
+            antt_data = {
+                eixos: {
+                    "ccd": request.form.get(f"antt_{eixos}_ccd"),
+                    "cc": request.form.get(f"antt_{eixos}_cc"),
+                }
+                for eixos in params["antt"]
+            }
+
+            fuel_prices = {
+                uf: request.form.get(f"fuel_{uf}")
+                for uf in params["fuel_prices"]
+            }
+
+            consumption_data = {
+                key: request.form.get(f"consumption_{index}")
+                for index, key in enumerate(sorted(params["consumption"]))
+            }
+
+            diesel_share_percent = request.form.get(
+                "diesel_share_percent"
+            )
+
+            update_cost_parameters(
+                antt_data=antt_data,
+                fuel_prices=fuel_prices,
+                consumption_data=consumption_data,
+                diesel_share_percent=diesel_share_percent,
+            )
+
+            flash("Parâmetros de custos atualizados com sucesso.")
+            return redirect(url_for("admin.costs"))
+
+        except ValueError as exc:
+            error = str(exc)
+
+        except Exception:
+            log.exception("Erro ao atualizar parâmetros de custos.")
+            error = "Não foi possível salvar os parâmetros de custos."
+
+    return render_template(
+        "admin/costs.html",
+        **_costs_context(params, request.form if request.method == "POST" else None),
+        error=error,
+    )
