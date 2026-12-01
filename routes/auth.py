@@ -12,6 +12,8 @@ from flask import (
     abort,
 )
 
+
+
 from flask_login import (
     login_user,
     logout_user,
@@ -23,6 +25,7 @@ from services.user_repository import authenticate_user
 
 
 auth_bp = Blueprint("auth", __name__)
+
 
 
 def csrf_token():

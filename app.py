@@ -23,12 +23,17 @@ seed_plants_from_config()
 initialize_cost_settings()
 
 
+
 app = Flask(__name__)
-app.config["TEMPLATES_AUTO_RELOAD"] = True
-app.config["EXPLAIN_TEMPLATE_LOADING"] = True
+
 
 app.secret_key = os.environ['FLASK_SECRET_KEY']
-app.config.update(MAX_CONTENT_LENGTH=200*1024*1024, SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax')
+app.config.update(
+    MAX_CONTENT_LENGTH=200*1024*1024, 
+    SESSION_COOKIE_HTTPONLY=True, 
+    SESSION_COOKIE_SAMESITE='Lax'
+)
+app.config["SESSION_COOKIE_SECURE"] = os.getenv("PRODUCAO") == "1"
 login_manager = LoginManager(app)
 login_manager.login_view = 'auth.login'
 @login_manager.user_loader
