@@ -60,10 +60,7 @@ def home():
 
         shipment["clima"] = weather_cache[location]
 
-        log.info(
-            f"CLIMA [{location}]:",
-            shipment["clima"]
-        )
+        log.info("CLIMA [%s]: %s", location, shipment["clima"])
 
     return render_template(
         "carrier-portal.html",

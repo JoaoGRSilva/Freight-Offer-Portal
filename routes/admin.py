@@ -9,6 +9,11 @@ from services.cost_settings import (
     update_cost_parameters,
 )
 
+import os, re
+import pandas as pd
+from analytics import config as C
+from services import carrier_repository as carriers_repo
+
 admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
 
 @admin_bp.before_request
@@ -209,3 +214,79 @@ def costs():
         **_costs_context(params, request.form if request.method == "POST" else None),
         error=error,
     )
+
+
+
+
+_pairs_cache = {"mtime": None, "pairs": []}
+
+
+def _history_pairs():
+    """Pares únicos (código SAP, nome) do histórico. Cacheia pelo mtime do parquet."""
+    path = str(C.PARQUET_PATH)
+    if not os.path.exists(path):
+        return []
+    mtime = os.path.getmtime(path)
+    if _pairs_cache["mtime"] != mtime:
+        df = pd.read_parquet(path, columns=["service_agent", "service_agent_description"])
+        df = df.dropna(subset=["service_agent_description"]).drop_duplicates()
+        _pairs_cache["pairs"] = [
+            (str(c).strip() if pd.notna(c) else "", str(n).strip())
+            for c, n in zip(df["service_agent"], df["service_agent_description"])
+        ]
+        _pairs_cache["mtime"] = mtime
+    return _pairs_cache["pairs"]
+
+
+def _split_lines(text):
+    return [p.strip() for p in re.split(r"[\n,;]+", text or "") if p.strip()]
+
+
+@admin_bp.route('/carriers', methods=['GET', 'POST'])
+def carriers():
+    if request.method == 'POST':
+        validate_csrf()
+        try:
+            cid = request.form.get('carrier_id')
+            carriers_repo.save_carrier(
+                request.form.get('name'),
+                request.form.get('legal_name'),
+                request.form.get('cnpj'),
+                request.form.get('notification_email'),
+                active=bool(request.form.get('active')),
+                aliases=_split_lines(request.form.get('aliases')),
+                sap_codes=_split_lines(request.form.get('sap_codes')),
+                carrier_id=int(cid) if cid else None,
+            )
+            flash('Transportadora salva.')
+        except ValueError as exc:
+            flash('Não foi possível salvar: ' + str(exc))
+        return redirect(url_for('admin.carriers'))
+
+    all_carriers = carriers_repo.list_carriers()
+    selected = None
+    if request.args.get('edit', '').isdigit():
+        selected = next((c for c in all_carriers if c['id'] == int(request.args['edit'])), None)
+        if selected is None:
+            abort(404)
+    return render_template(
+        'admin/carriers.html',
+        carriers=all_carriers,
+        selected=selected,
+        unmatched=carriers_repo.unmatched(_history_pairs()),
+    )
+
+
+@admin_bp.route('/carriers/link', methods=['POST'])
+def carrier_link():
+    validate_csrf()
+    try:
+        carriers_repo.link_history_pair(
+            int(request.form['carrier_id']),
+            request.form.get('sap_code', ''),
+            request.form.get('name', ''),
+        )
+        flash('Vinculado.')
+    except (ValueError, KeyError) as exc:
+        flash('Não foi possível vincular: ' + str(exc))
+    return redirect(url_for('admin.carriers'))

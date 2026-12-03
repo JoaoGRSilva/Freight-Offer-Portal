@@ -14,11 +14,13 @@ from services.user_repository import initialize_users, get_user
 from services.plant_repository import seed_plants_from_config
 from services.access_control import require_freight_access
 from services.cost_settings import initialize_cost_settings
+from services.carrier_repository import initialize_carriers
 
 load_dotenv()
 
 inicializar_banco()
 initialize_users()
+initialize_carriers()
 seed_plants_from_config()
 initialize_cost_settings()
 

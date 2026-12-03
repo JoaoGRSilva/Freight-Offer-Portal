@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/admin.css') }}">{% endblock %}
+{% block content %}<section class="admin-ui">
+<header class="admin-heading"><div><small>ADMINISTRAÇÃO / TRANSPORTADORAS</small><h1>Transportadoras</h1><p>Cadastro mestre: liga o histórico (códigos SAP e nomes), os acessos e as propostas.</p></div><div class="admin-actions"><a href="{{ url_for('admin.index') }}">Voltar</a><a class="admin-primary" href="{{ url_for('admin.carriers', new=1) }}#editor">+ Nova transportadora</a></div></header>
+{% for msg in get_flashed_messages() %}<p role="status">{{ msg }}</p>{% endfor %}
+
+{% if unmatched %}
+<div class="admin-panel admin-table"><h2>Histórico sem transportadora ({{ unmatched|length }})</h2>
+<p class="admin-form-note">Estes códigos/nomes aparecem no histórico, mas não estão ligados a nenhuma transportadora cadastrada. Escolha a transportadora e vincule.</p>
+<table><thead><tr><th>Código SAP</th><th>Nome no histórico</th><th>Vincular a</th></tr></thead><tbody>
+{% for code, name in unmatched[:50] %}<tr><td>{{ code or '—' }}</td><td>{{ name }}</td><td>
+<form method="post" action="{{ url_for('admin.carrier_link') }}" class="admin-form">
+<input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}"><input type="hidden" name="sap_code" value="{{ code }}"><input type="hidden" name="name" value="{{ name }}">
+<select name="carrier_id" required><option value="">Selecione…</option>{% for c in carriers %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
+<button type="submit">Vincular</button></form></td></tr>{% endfor %}</tbody></table>
+{% if unmatched|length > 50 %}<p class="admin-form-note">Mostrando 50 de {{ unmatched|length }}.</p>{% endif %}</div>
+{% endif %}
+
+<div class="admin-panel admin-table"><table><thead><tr><th>Transportadora</th><th>CNPJ</th><th>Códigos SAP</th><th>E-mail de aviso</th><th>Status</th><th></th></tr></thead><tbody>
+{% for c in carriers %}<tr><td>{{ c.name }}{% if c.aliases|length > 1 %}<br><small>{{ c.aliases|join(' · ') }}</small>{% endif %}</td><td>{{ c.cnpj or '—' }}</td><td>{{ c.sap_codes|join(', ') or '—' }}</td><td>{{ c.notification_email or '—' }}</td><td><span class="admin-status {{ 'is-active' if c.active else 'is-inactive' }}">{{ 'Ativa' if c.active else 'Inativa' }}</span></td><td><a href="{{ url_for('admin.carriers', edit=c.id) }}#editor">Editar</a></td></tr>
+{% else %}<tr><td colspan="6">Nenhuma transportadora cadastrada.</td></tr>{% endfor %}</tbody></table></div>
+
+{% if selected or request.args.get('new') == '1' %}
+<div class="admin-panel admin-editor" id="editor"><h2>{{ 'Editar transportadora' if selected else 'Nova transportadora' }}</h2>
+<form method="post" class="admin-form">
+<input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}"><input type="hidden" name="carrier_id" value="{{ selected.id if selected else '' }}">
+<label>Nome (como aparece para o time) <input name="name" required value="{{ selected.name if selected else '' }}"></label>
+<label>Razão social <input name="legal_name" value="{{ selected.legal_name or '' if selected else '' }}"></label>
+<label>CNPJ (14 dígitos) <input name="cnpj" inputmode="numeric" value="{{ selected.cnpj or '' if selected else '' }}"></label>
+<label>E-mail para avisos de ofertas <input name="notification_email" type="email" value="{{ selected.notification_email or '' if selected else '' }}"></label>
+<label>Códigos SAP (um por linha ou separados por vírgula) <textarea name="sap_codes" rows="3">{{ selected.sap_codes|join('\n') if selected else '' }}</textarea></label>
+<label>Outros nomes no histórico (um por linha) <textarea name="aliases" rows="3">{{ selected.aliases|join('\n') if selected else '' }}</textarea></label>
+<label><input type="checkbox" name="active" {% if not selected or selected.active %}checked{% endif %}> Ativa</label>
+<button type="submit">Salvar alterações</button><a href="{{ url_for('admin.carriers') }}">Cancelar</a></form></div>{% endif %}</section>
+{% endblock %}
