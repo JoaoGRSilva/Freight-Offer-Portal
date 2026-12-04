@@ -56,19 +56,32 @@ def prepare_demo_directory() -> None:
     )
 
 
-def _ensure_admin() -> None:
-    users = list_users()
-    if any(u.role == "internal" and u.is_admin and u.active for u in users):
-        return
 
+def _ensure_admin() -> None:
     email = (os.getenv("DEMO_ADMIN_EMAIL") or "").strip().lower()
     password = os.getenv("DEMO_ADMIN_PASSWORD") or ""
+
     if not email or len(password) < 12:
         raise RuntimeError(
-            "Ambiente Demo sem administrador. Configure DEMO_ADMIN_EMAIL e "
-            "DEMO_ADMIN_PASSWORD (mínimo de 12 caracteres) no .env e reinicie."
+            "Configure DEMO_ADMIN_EMAIL e DEMO_ADMIN_PASSWORD "
+            "com uma senha de pelo menos 12 caracteres."
         )
 
+    users = list_users()
+
+    existing = next(
+        (u for u in users if u.email.lower() == email),
+        None,
+    )
+
+    if existing and existing.role != "internal":
+        raise RuntimeError(
+            "O e-mail configurado para o administrador Demo "
+            "já pertence a uma conta de transportadora."
+        )
+
+    # Cria o administrador ou sincroniza as credenciais
+    # configuradas no Render com a conta existente.
     save_user(
         name="Administrador da Demonstração",
         email=email,
@@ -77,6 +90,7 @@ def _ensure_admin() -> None:
         carrier="",
         plants=[],
         active=True,
+        user_id=existing.id if existing else None,
     )
 
 
