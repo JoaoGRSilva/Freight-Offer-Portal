@@ -1,3 +1,5 @@
+from analytics import config as C
+
 import pandas as pd
 
 
@@ -18,7 +20,7 @@ def formatar_moeda(valor):
 def obter_kpis():
 
     df = pd.read_parquet(
-        "data/processed/baseEA.parquet"
+        C.PARQUET_PATH
     )
 
     savings_total = df["savings_value"].sum() * -1
@@ -54,7 +56,7 @@ def obter_kpis():
 def obter_evolucao_mensal():
 
     df = pd.read_parquet(
-        "data/processed/baseEA.parquet"
+        C.PARQUET_PATH
     )
 
     df_evolucao = df[
@@ -88,7 +90,7 @@ def obter_evolucao_mensal():
 def obter_top_transportadoras():
 
     df = pd.read_parquet(
-        "data/processed/baseEA.parquet"
+        C.PARQUET_PATH
     )
 
     top_transportadoras = (
@@ -123,7 +125,7 @@ def obter_top_transportadoras():
 def obter_performance_estado():
 
     df = pd.read_parquet(
-        "data/processed/baseEA.parquet"
+        C.PARQUET_PATH
     )
 
     estados = (

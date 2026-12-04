@@ -4,12 +4,14 @@ from pathlib import Path
 import time
 import re
 
+from analytics import config as C
+
 # =====================================
 # CONFIG
 # =====================================
 
-INPUT_FILE = "data/raw/baseEA.xlsx"
-OUTPUT_FILE = "data/processed/baseEA.parquet"
+INPUT_FILE = C.DATA_DIR / "raw" / "baseEA.xlsx"
+OUTPUT_FILE = C.PARQUET_PATH
 
 DEBUG = True  # liga/desliga os prints de debug detalhados
 

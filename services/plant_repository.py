@@ -1,8 +1,7 @@
-"""Cadastro de plantas (tabela `plants` em data/users.db).
+"""Cadastro de plantas no banco do ambiente ativo.
 
-Fonte única das plantas do portal. O dicionário `PLANTS` de analytics/config.py
-só é usado para popular o banco na primeira execução (seed) e como fallback
-caso a tabela ainda não exista (ex.: scripts de teste).
+No desenvolvimento, PLANTS pode ser usado como seed/fallback de compatibilidade.
+Na Demo, somente os registros sintéticos gravados no banco são considerados.
 """
 import re
 import sqlite3
@@ -148,8 +147,11 @@ def _rows_cached() -> dict[str, dict]:
     except sqlite3.OperationalError:  # tabela ainda não criada
         rows = []
 
-    if not rows:  # banco vazio: usa o config como fallback (não grava)
-        rows = _config_rows()
+    if not rows:
+        # No ambiente Demo, nunca recorrer ao cadastro corporativo do config.
+        from analytics import config as C
+        if not C.IS_DEMO:
+            rows = _config_rows()
 
     _cache["rows"] = {r["code"]: r for r in rows}
     _cache["at"] = now

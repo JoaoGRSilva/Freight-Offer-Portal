@@ -1,3 +1,4 @@
+from analytics import config as C
 import pandas as pd
 import numpy as np
 
@@ -29,7 +30,7 @@ def formatar_dataframe_monetario(df, colunas):
 # =====================================
 
 df = pd.read_parquet(
-    "data/processed/baseEA.parquet"
+    C.PARQUET_PATH
 )
 
 pd.set_option("display.float_format", "{:.2f}".format)
@@ -701,7 +702,7 @@ def formatar_dataframe_monetario(df, colunas):
 # =====================================
 
 df = pd.read_parquet(
-    "data/processed/baseEA.parquet"
+    C.PARQUET_PATH
 )
 
 pd.set_option("display.float_format", "{:.2f}".format)

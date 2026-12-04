@@ -1,7 +1,7 @@
 """Preenche os e-mails de aviso das transportadoras em lote, via planilha.
 
   1) python scripts/emails_transportadoras.py exportar
-        -> cria data/transportadoras_emails.csv (abra no Excel e preencha a coluna "email")
+        -> cria um CSV na pasta de dados do ambiente ativo (abra no Excel e preencha a coluna "email")
   2) python scripts/emails_transportadoras.py importar
         -> lê o CSV e grava os e-mails (linhas com e-mail vazio são ignoradas)
 
@@ -13,9 +13,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from analytics import config as C  # noqa: E402
 from services import carrier_repository as repo  # noqa: E402
 
-ARQUIVO = Path(__file__).resolve().parent.parent / "data" / "transportadoras_emails.csv"
+ARQUIVO = C.DATA_DIR / "transportadoras_emails.csv"
 
 
 def exportar():

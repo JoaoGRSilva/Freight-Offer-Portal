@@ -2,6 +2,7 @@
 
 import math
 
+from analytics import config as C
 from analytics.truck import antt, consumo_tabela, preco_gasolina_max
 from services.db import connect
 
@@ -45,12 +46,42 @@ def initialize_cost_settings():
             )
         """)
 
+        if C.IS_DEMO:
+            # Valores deliberadamente fictícios: não reproduzem tabelas internas.
+            antt_inicial = {
+                2: {"ccd": 2.50, "cc": 200.00},
+                3: {"ccd": 3.00, "cc": 230.00},
+                4: {"ccd": 3.50, "cc": 260.00},
+                5: {"ccd": 4.00, "cc": 290.00},
+                6: {"ccd": 4.50, "cc": 320.00},
+                7: {"ccd": 5.00, "cc": 350.00},
+                9: {"ccd": 5.50, "cc": 380.00},
+            }
+            precos_iniciais = {
+                uf: 6.00 for uf in preco_gasolina_max
+            }
+            consumo_inicial = {}
+            fatores_categoria = {"baixo": 0.0, "medio": 0.4, "alto": 0.8}
+            for categoria, fator in fatores_categoria.items():
+                for eixos in antt_inicial:
+                    for pavimento in ("r", "c"):
+                        base_consumo = 4.0 - (eixos * 0.18) - fator
+                        if pavimento == "c":
+                            base_consumo -= 0.3
+                        consumo_inicial[(categoria, eixos, pavimento)] = max(
+                            1.2, round(base_consumo, 2)
+                        )
+        else:
+            antt_inicial = antt
+            precos_iniciais = preco_gasolina_max
+            consumo_inicial = consumo_tabela
+
         conn.executemany("""
             INSERT OR IGNORE INTO cost_antt (eixos, ccd, cc)
             VALUES (?, ?, ?)
         """, [
             (eixos, dados["ccd"], dados["cc"])
-            for eixos, dados in antt.items()
+            for eixos, dados in antt_inicial.items()
         ])
 
         conn.executemany("""
@@ -58,7 +89,7 @@ def initialize_cost_settings():
             VALUES (?, ?)
         """, [
             (uf, preco)
-            for uf, preco in preco_gasolina_max.items()
+            for uf, preco in precos_iniciais.items()
         ])
 
         conn.executemany("""
@@ -69,7 +100,7 @@ def initialize_cost_settings():
         """, [
             (categoria, eixos, pavimento, consumo)
             for (categoria, eixos, pavimento), consumo
-            in consumo_tabela.items()
+            in consumo_inicial.items()
         ])
 
         conn.execute("""

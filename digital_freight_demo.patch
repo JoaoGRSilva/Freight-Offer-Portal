@@ -1,0 +1,701 @@
+diff --git a/analytics/config.py b/analytics/config.py
+--- a/analytics/config.py
++++ b/analytics/config.py
+@@ -1,17 +1,9 @@
+-"""Recommendation engine parameters. Tune them here, without touching the logic."""
+-from pathlib import Path
+-
+-# ============================================================
+-# PATHS
+-# ============================================================
+-
+-
+ """Recommendation engine parameters. Tune them here, without touching the logic."""
+ import os
+ from pathlib import Path
+ from dotenv import load_dotenv
+ 
+-# Carrega o .env antes de definir os caminhos do ambiente.
++# Load environment variables before any module reads the data paths.
+ load_dotenv()
+ 
+ # ============================================================
+@@ -21,15 +13,12 @@
+ BASE_DIR = Path(__file__).resolve().parent.parent
+ 
+ APP_ENV = (os.getenv("APP_ENV") or "development").strip().lower()
+-
+ if APP_ENV not in {"development", "demo"}:
+     raise RuntimeError(
+         f"APP_ENV inválido: {APP_ENV}. Use 'development' ou 'demo'."
+     )
+ 
+ IS_DEMO = APP_ENV == "demo"
+-
+-# Cada ambiente possui sua própria pasta de dados.
+ DATA_DIR = BASE_DIR / ("data_demo" if IS_DEMO else "data")
+ 
+ DB_PATH = DATA_DIR
+@@ -40,7 +29,6 @@
+     "users": DB_PATH / "users.db",
+     "settings": DB_PATH / "settings.db",
+ }
+-
+ 
+ 
+ # ============================================================
+diff --git a/analytics/kpis.py b/analytics/kpis.py
+--- a/analytics/kpis.py
++++ b/analytics/kpis.py
+@@ -1,3 +1,5 @@
++from analytics import config as C
++
+ import pandas as pd
+ 
+ 
+@@ -18,7 +20,7 @@
+ def obter_kpis():
+ 
+     df = pd.read_parquet(
+-        "data/processed/baseEA.parquet"
++        C.PARQUET_PATH
+     )
+ 
+     savings_total = df["savings_value"].sum() * -1
+@@ -54,7 +56,7 @@
+ def obter_evolucao_mensal():
+ 
+     df = pd.read_parquet(
+-        "data/processed/baseEA.parquet"
++        C.PARQUET_PATH
+     )
+ 
+     df_evolucao = df[
+@@ -88,7 +90,7 @@
+ def obter_top_transportadoras():
+ 
+     df = pd.read_parquet(
+-        "data/processed/baseEA.parquet"
++        C.PARQUET_PATH
+     )
+ 
+     top_transportadoras = (
+@@ -123,7 +125,7 @@
+ def obter_performance_estado():
+ 
+     df = pd.read_parquet(
+-        "data/processed/baseEA.parquet"
++        C.PARQUET_PATH
+     )
+ 
+     estados = (
+diff --git a/analytics/exploratory.py b/analytics/exploratory.py
+--- a/analytics/exploratory.py
++++ b/analytics/exploratory.py
+@@ -1,3 +1,4 @@
++from analytics import config as C
+ import pandas as pd
+ import numpy as np
+ 
+@@ -29,7 +30,7 @@
+ # =====================================
+ 
+ df = pd.read_parquet(
+-    "data/processed/baseEA.parquet"
++    C.PARQUET_PATH
+ )
+ 
+ pd.set_option("display.float_format", "{:.2f}".format)
+@@ -701,7 +702,7 @@
+ # =====================================
+ 
+ df = pd.read_parquet(
+-    "data/processed/baseEA.parquet"
++    C.PARQUET_PATH
+ )
+ 
+ pd.set_option("display.float_format", "{:.2f}".format)
+diff --git a/services/plant_repository.py b/services/plant_repository.py
+--- a/services/plant_repository.py
++++ b/services/plant_repository.py
+@@ -1,8 +1,7 @@
+-"""Cadastro de plantas (tabela `plants` em data/users.db).
+-
+-Fonte única das plantas do portal. O dicionário `PLANTS` de analytics/config.py
+-só é usado para popular o banco na primeira execução (seed) e como fallback
+-caso a tabela ainda não exista (ex.: scripts de teste).
++"""Cadastro de plantas no banco do ambiente ativo.
++
++No desenvolvimento, PLANTS pode ser usado como seed/fallback de compatibilidade.
++Na Demo, somente os registros sintéticos gravados no banco são considerados.
+ """
+ import re
+ import sqlite3
+@@ -148,8 +147,11 @@
+     except sqlite3.OperationalError:  # tabela ainda não criada
+         rows = []
+ 
+-    if not rows:  # banco vazio: usa o config como fallback (não grava)
+-        rows = _config_rows()
++    if not rows:
++        # No ambiente Demo, nunca recorrer ao cadastro corporativo do config.
++        from analytics import config as C
++        if not C.IS_DEMO:
++            rows = _config_rows()
+ 
+     _cache["rows"] = {r["code"]: r for r in rows}
+     _cache["at"] = now
+diff --git a/services/history_processor.py b/services/history_processor.py
+--- a/services/history_processor.py
++++ b/services/history_processor.py
+@@ -4,12 +4,14 @@
+ import time
+ import re
+ 
++from analytics import config as C
++
+ # =====================================
+ # CONFIG
+ # =====================================
+ 
+-INPUT_FILE = "data/raw/baseEA.xlsx"
+-OUTPUT_FILE = "data/processed/baseEA.parquet"
++INPUT_FILE = C.DATA_DIR / "raw" / "baseEA.xlsx"
++OUTPUT_FILE = C.PARQUET_PATH
+ 
+ DEBUG = True  # liga/desliga os prints de debug detalhados
+ 
+diff --git a/services/cost_settings.py b/services/cost_settings.py
+--- a/services/cost_settings.py
++++ b/services/cost_settings.py
+@@ -2,6 +2,7 @@
+ 
+ import math
+ 
++from analytics import config as C
+ from analytics.truck import antt, consumo_tabela, preco_gasolina_max
+ from services.db import connect
+ 
+@@ -45,12 +46,42 @@
+             )
+         """)
+ 
++        if C.IS_DEMO:
++            # Valores deliberadamente fictícios: não reproduzem tabelas internas.
++            antt_inicial = {
++                2: {"ccd": 2.50, "cc": 200.00},
++                3: {"ccd": 3.00, "cc": 230.00},
++                4: {"ccd": 3.50, "cc": 260.00},
++                5: {"ccd": 4.00, "cc": 290.00},
++                6: {"ccd": 4.50, "cc": 320.00},
++                7: {"ccd": 5.00, "cc": 350.00},
++                9: {"ccd": 5.50, "cc": 380.00},
++            }
++            precos_iniciais = {
++                uf: 6.00 for uf in preco_gasolina_max
++            }
++            consumo_inicial = {}
++            fatores_categoria = {"baixo": 0.0, "medio": 0.4, "alto": 0.8}
++            for categoria, fator in fatores_categoria.items():
++                for eixos in antt_inicial:
++                    for pavimento in ("r", "c"):
++                        base_consumo = 4.0 - (eixos * 0.18) - fator
++                        if pavimento == "c":
++                            base_consumo -= 0.3
++                        consumo_inicial[(categoria, eixos, pavimento)] = max(
++                            1.2, round(base_consumo, 2)
++                        )
++        else:
++            antt_inicial = antt
++            precos_iniciais = preco_gasolina_max
++            consumo_inicial = consumo_tabela
++
+         conn.executemany("""
+             INSERT OR IGNORE INTO cost_antt (eixos, ccd, cc)
+             VALUES (?, ?, ?)
+         """, [
+             (eixos, dados["ccd"], dados["cc"])
+-            for eixos, dados in antt.items()
++            for eixos, dados in antt_inicial.items()
+         ])
+ 
+         conn.executemany("""
+@@ -58,7 +89,7 @@
+             VALUES (?, ?)
+         """, [
+             (uf, preco)
+-            for uf, preco in preco_gasolina_max.items()
++            for uf, preco in precos_iniciais.items()
+         ])
+ 
+         conn.executemany("""
+@@ -69,7 +100,7 @@
+         """, [
+             (categoria, eixos, pavimento, consumo)
+             for (categoria, eixos, pavimento), consumo
+-            in consumo_tabela.items()
++            in consumo_inicial.items()
+         ])
+ 
+         conn.execute("""
+diff --git a/services/demo_setup.py b/services/demo_setup.py
+new file mode 100644
+--- /dev/null
++++ b/services/demo_setup.py
+@@ -0,0 +1,265 @@
++"""Inicialização isolada de dados sintéticos para apresentações."""
++from __future__ import annotations
++
++import os
++from datetime import date, timedelta
++
++import pandas as pd
++
++from analytics import config as C
++from services.carrier_repository import list_carriers, save_carrier
++from services.db import connect
++from services.plant_repository import save_plant
++from services.user_repository import list_users, save_user
++
++
++DEMO_PLANT = {
++    "code": "9001",
++    "name": "Unidade Demonstrativa",
++    "zip_code": "00000-000",
++    "city": "Cidade Exemplo",
++    "state": "SP",
++}
++
++DEMO_CARRIERS = (
++    "Transportadora Horizonte",
++    "Logística Exemplo",
++    "Cargas do Vale",
++)
++
++
++def prepare_demo_directory() -> None:
++    """Recusa iniciar a Demo sobre uma pasta preexistente não identificada."""
++    if not C.IS_DEMO:
++        raise RuntimeError("prepare_demo_directory só pode rodar em APP_ENV=demo.")
++
++    C.DATA_DIR.mkdir(parents=True, exist_ok=True)
++    marker = C.DATA_DIR / ".demo_environment"
++    if marker.exists():
++        return
++
++    arquivos_existentes = [
++        path for path in C.DATA_DIR.rglob("*")
++        if path.is_file()
++    ]
++    if arquivos_existentes:
++        raise RuntimeError(
++            "A pasta data_demo já contém arquivos, mas não possui o marcador "
++            ".demo_environment. Por segurança, a aplicação não vai utilizá-la. "
++            "Verifique se ela está vazia ou mova os arquivos para outro local "
++            "antes de iniciar a Demo."
++        )
++
++    marker.write_text(
++        "Ambiente demonstrativo criado pela aplicação. Dados fictícios.\n",
++        encoding="utf-8",
++    )
++
++
++def _ensure_admin() -> None:
++    users = list_users()
++    if any(u.role == "internal" and u.is_admin and u.active for u in users):
++        return
++
++    email = (os.getenv("DEMO_ADMIN_EMAIL") or "").strip().lower()
++    password = os.getenv("DEMO_ADMIN_PASSWORD") or ""
++    if not email or len(password) < 12:
++        raise RuntimeError(
++            "Ambiente Demo sem administrador. Configure DEMO_ADMIN_EMAIL e "
++            "DEMO_ADMIN_PASSWORD (mínimo de 12 caracteres) no .env e reinicie."
++        )
++
++    save_user(
++        name="Administrador da Demonstração",
++        email=email,
++        password=password,
++        profile="admin",
++        carrier="",
++        plants=[],
++        active=True,
++    )
++
++
++def _ensure_carriers() -> None:
++    existentes = {c["name"] for c in list_carriers()}
++    for name in DEMO_CARRIERS:
++        if name not in existentes:
++            save_carrier(name=name, aliases=[name])
++
++
++def _ensure_carrier_users() -> None:
++    password = os.getenv("DEMO_CARRIER_PASSWORD") or ""
++    if len(password) < 12:
++        return
++
++    emails = {
++        "Transportadora Horizonte": "horizonte@demo.invalid",
++        "Logística Exemplo": "logistica@demo.invalid",
++        "Cargas do Vale": "vale@demo.invalid",
++    }
++    existentes = {u.email.lower() for u in list_users()}
++    for carrier, email in emails.items():
++        if email not in existentes:
++            save_user(
++                name=f"Usuário {carrier}",
++                email=email,
++                password=password,
++                profile="carrier",
++                carrier=carrier,
++                plants=[],
++                active=True,
++            )
++
++
++def _historico_sintetico() -> pd.DataFrame:
++    hoje = date.today()
++    cidades = ("Cidade Alfa", "Cidade Beta", "Cidade Gama")
++    ceps = ("12345001", "12345002", "12345003")
++    rows = []
++
++    for carrier_index, carrier in enumerate(DEMO_CARRIERS):
++        for trip in range(1, 5):
++            criada = hoje - timedelta(days=trip * 18 + carrier_index * 3)
++            finalizada = criada + timedelta(days=2 + (trip % 3))
++            rows.append({
++                "freight_id": f"DEMO-{carrier_index + 1}-{trip:03d}",
++                "pd_header": f"PED-DEMO-{carrier_index + 1}-{trip:03d}",
++                "issuing_plant_code": DEMO_PLANT["code"],
++                "service_agent_description": carrier,
++                "sla_met": bool((trip + carrier_index) % 4 != 0),
++                "negotiated_value": float(1100 + carrier_index * 120 + trip * 35),
++                "quantity": float(9000 + trip * 500),
++                "service_agent_group": "VBR6",
++                "customer_city": cidades[(trip - 1) % len(cidades)],
++                "cep": ceps[(trip - 1) % len(ceps)],
++                "created_on": pd.Timestamp(criada),
++                "due_date": pd.Timestamp(criada + timedelta(days=3)),
++                "finish_date": pd.Timestamp(finalizada),
++                "billing_date": pd.Timestamp(finalizada + timedelta(days=1)),
++                "savings_value": float(80 + carrier_index * 15 + trip * 5),
++                "lead_time_days": float((finalizada - criada).days),
++                "year_month": criada.strftime("%Y-%m"),
++                "customer_region": "SP",
++                "customer_name": f"Cliente Demonstrativo {trip}",
++                "customer_id": f"CLI-DEMO-{trip:03d}",
++            })
++
++    return pd.DataFrame(rows)
++
++
++def _ensure_parquet() -> None:
++    caminho = C.PARQUET_PATH
++    caminho.parent.mkdir(parents=True, exist_ok=True)
++    if caminho.exists():
++        return
++
++    try:
++        _historico_sintetico().to_parquet(caminho, index=False)
++    except ImportError as exc:
++        raise RuntimeError(
++            "Para gerar o histórico sintético da Demo, instale pyarrow "
++            "no ambiente virtual: python -m pip install pyarrow."
++        ) from exc
++
++
++def _ensure_freights() -> None:
++    from services.freight_cost import calcular_custos
++    from services.freight_repository import (
++        listar_fretes,
++        publicar_oferta,
++        salvar_fretes,
++    )
++
++    if listar_fretes():
++        return
++
++    planta = {
++        "codigo": DEMO_PLANT["code"],
++        "nome": DEMO_PLANT["name"],
++        "cep": DEMO_PLANT["zip_code"],
++        "cidade": DEMO_PLANT["city"],
++        "uf": DEMO_PLANT["state"],
++    }
++
++    amostras = []
++    for index, (destino, peso) in enumerate(
++        (("Cidade Alfa", 12000), ("Cidade Beta", 16500), ("Cidade Gama", 21000)),
++        start=1,
++    ):
++        distancia = 150.0 + index * 25
++        trechos = [{"distancia_km": distancia, "pavimento": "r"}]
++        calculo = calcular_custos(
++            uf="SP",
++            peso_kg=float(peso),
++            eixos=3,
++            categoria="medio",
++            trechos=trechos,
++        )
++
++        amostras.append({
++            "num": f"DEMO-{9000 + index}",
++            "motoristas": [],
++            "possui_motorista": False,
++            "status_inicial": "em_preparacao",
++            "pedidos": [f"PED-DEMO-{index:03d}"],
++            "customer": f"CLI-DEMO-{index:03d}",
++            "clientes": [{
++                "customer_id": f"CLI-DEMO-{index:03d}",
++                "customer_name": f"Cliente Demonstrativo {index}",
++            }],
++            "pedidos_clientes": [{
++                "pedido": f"PED-DEMO-{index:03d}",
++                "customer_id": f"CLI-DEMO-{index:03d}",
++            }],
++            "peso_kg": float(peso),
++            "data_carga": date.today().strftime("%d/%m/%Y"),
++            "planta": planta,
++            "origem": DEMO_PLANT["city"],
++            "destino": destino,
++            "uf": "SP",
++            "stops": [f"{destino}-SP"],
++            "transfer_planta": None,
++            "tipo": "Direta",
++            "troca_nota": False,
++            "cep": "12345-001",
++            "materiais": [],
++            "km_trechos": [distancia],
++            "km_estimado": distancia,
++            "trechos": trechos,
++            "eixos": 3,
++            "categoria": "medio",
++            "calculo": calculo,
++            "recomendacao": {
++                "transportadora": DEMO_CARRIERS[(index - 1) % len(DEMO_CARRIERS)],
++                "alternativas": [],
++            },
++        })
++
++    salvar_fretes(amostras)
++    for frete in listar_fretes():
++        if str(frete.get("num", "")).startswith("DEMO-"):
++            publicar_oferta(frete["id"])
++
++
++def initialize_demo_environment() -> None:
++    """Cria dados demonstrativos uma única vez, sem ler dados de desenvolvimento."""
++    if not C.IS_DEMO:
++        raise RuntimeError("initialize_demo_environment só pode rodar em APP_ENV=demo.")
++
++    save_plant(
++        code=DEMO_PLANT["code"],
++        name=DEMO_PLANT["name"],
++        zip_code=DEMO_PLANT["zip_code"],
++        city=DEMO_PLANT["city"],
++        state=DEMO_PLANT["state"],
++        active=True,
++        validation_status="VALIDADO",
++        notes="Cadastro fictício exclusivo do ambiente demonstrativo.",
++    )
++    _ensure_admin()
++    _ensure_carriers()
++    _ensure_carrier_users()
++    from services.carrier_repository import backfill_users_from_carrier_name
++    backfill_users_from_carrier_name()
++    _ensure_parquet()
++    _ensure_freights()
+diff --git a/routes/new_shipment.py b/routes/new_shipment.py
+--- a/routes/new_shipment.py
++++ b/routes/new_shipment.py
+@@ -66,7 +66,7 @@
+     ".parquet",
+ }
+ 
+-PASTA_UPLOAD = Path("data/entrada")
++PASTA_UPLOAD = C.DATA_DIR / "entrada"
+ 
+ # =====================================
+ # CÁLCULO
+diff --git a/scripts/email_transportadoras.py b/scripts/email_transportadoras.py
+--- a/scripts/email_transportadoras.py
++++ b/scripts/email_transportadoras.py
+@@ -1,7 +1,7 @@
+ """Preenche os e-mails de aviso das transportadoras em lote, via planilha.
+ 
+   1) python scripts/emails_transportadoras.py exportar
+-        -> cria data/transportadoras_emails.csv (abra no Excel e preencha a coluna "email")
++        -> cria um CSV na pasta de dados do ambiente ativo (abra no Excel e preencha a coluna "email")
+   2) python scripts/emails_transportadoras.py importar
+         -> lê o CSV e grava os e-mails (linhas com e-mail vazio são ignoradas)
+ 
+@@ -13,9 +13,10 @@
+ 
+ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+ 
++from analytics import config as C  # noqa: E402
+ from services import carrier_repository as repo  # noqa: E402
+ 
+-ARQUIVO = Path(__file__).resolve().parent.parent / "data" / "transportadoras_emails.csv"
++ARQUIVO = C.DATA_DIR / "transportadoras_emails.csv"
+ 
+ 
+ def exportar():
+diff --git a/DEMO.md b/DEMO.md
+new file mode 100644
+--- /dev/null
++++ b/DEMO.md
+@@ -0,0 +1,88 @@
++# Ambiente de demonstração
++
++A Demo utiliza `data_demo/` e não reutiliza bancos, uploads ou histórico de `data/`.
++
++## 1. Instalar dependências
++
++No terminal do projeto, com a `.venv` ativada:
++
++```powershell
++python -m pip install waitress pyarrow
++```
++
++## 2. Configurar o `.env`
++
++Não compartilhe o conteúdo deste arquivo. Gere uma chave exclusiva para a Demo:
++
++```powershell
++python -c "import secrets; print(secrets.token_urlsafe(48))"
++```
++
++Copie o resultado localmente para `DEMO_FLASK_SECRET_KEY`. Configure também um e-mail fictício e uma senha forte para o administrador da Demo:
++
++```dotenv
++APP_ENV=demo
++DEMO_FLASK_SECRET_KEY=COLE_AQUI_A_CHAVE_GERADA
++DEMO_ADMIN_EMAIL=admin@demo.invalid
++DEMO_ADMIN_PASSWORD=DEFINA_UMA_SENHA_FORTE_COM_12_CARACTERES_OU_MAIS
++DEMO_CARRIER_PASSWORD=
++PRODUCAO=
++```
++
++`DEMO_CARRIER_PASSWORD` é opcional. Se preenchida com pelo menos 12 caracteres, cria contas de demonstração para as transportadoras fictícias. Todas usam a mesma senha configurada:
++
++- `horizonte@demo.invalid`
++- `logistica@demo.invalid`
++- `vale@demo.invalid`
++
++Não coloque credenciais reais nem reutilize `FLASK_SECRET_KEY` como chave da Demo.
++
++## 3. Inicializar e testar localmente
++
++A pasta `data_demo/` deve estar ausente ou vazia na primeira inicialização.
++Se ela já contiver arquivos sem o marcador `.demo_environment`, a aplicação
++interrompe a inicialização por segurança. Não copie bancos nem históricos de
++`data/` para `data_demo/`.
++
++Na primeira inicialização, a aplicação cria:
++- `data_demo/fretes.db`, `users.db` e `settings.db`;
++- uma planta demonstrativa;
++- transportadoras e histórico sintéticos;
++- três fretes demonstrativos;
++- um usuário administrador definido no `.env`.
++
++Inicie localmente:
++
++```powershell
++$env:APP_ENV="demo"
++$env:PRODUCAO=""
++python app.py
++```
++
++Acesse `http://127.0.0.1:5000` e entre com `DEMO_ADMIN_EMAIL` e `DEMO_ADMIN_PASSWORD`.
++
++## 4. Preparar acesso externo
++
++Instale o Cloudflare Tunnel (`cloudflared`) no computador. Feche o servidor iniciado no passo anterior e execute:
++
++```powershell
++$env:APP_ENV="demo"
++$env:PRODUCAO="1"
++python -m waitress --listen=127.0.0.1:8080 app:app
++```
++
++Em outro terminal:
++
++```powershell
++cloudflared tunnel --url http://localhost:8080
++```
++
++O Cloudflare exibirá um endereço HTTPS temporário. Compartilhe esse endereço somente com pessoas autorizadas. O computador precisa permanecer ligado e conectado à internet.
++
++Para encerrar, feche o túnel e o Waitress. Não use `app.run(debug=True)` nem exponha diretamente a porta 5000.
++
++## 5. Conferência de isolamento
++
++Com `APP_ENV=demo`, todos os bancos e arquivos de histórico devem estar sob `data_demo/`. Não copie os arquivos de `data/` para essa pasta.
++
++Para voltar ao desenvolvimento, altere `APP_ENV=development` no `.env` ou remova a variável do terminal. Os arquivos de desenvolvimento permanecem em `data/`.
+diff --git a/tests/test_demo_isolation.py b/tests/test_demo_isolation.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_demo_isolation.py
+@@ -0,0 +1,57 @@
++import pytest
++
++from analytics import config as C
++from services import plant_repository
++
++
++def test_demo_usa_diretorio_de_dados_separado():
++    assert C.DATABASES["fretes"].parent == C.DATA_DIR
++    assert C.DATABASES["users"].parent == C.DATA_DIR
++    assert C.DATABASES["settings"].parent == C.DATA_DIR
++    assert C.PARQUET_PATH == C.DATA_DIR / "processed" / "baseEA.parquet"
++
++
++def test_demo_nao_usa_fallback_de_plantas_reais(
++    isolated_databases,
++    monkeypatch,
++):
++    from services.user_repository import initialize_users
++
++    initialize_users()
++    monkeypatch.setattr(C, "IS_DEMO", True)
++    plant_repository._invalidate_cache()
++
++    try:
++        assert plant_repository.known_codes() == set()
++    finally:
++        plant_repository._invalidate_cache()
++
++
++def test_demo_recusa_pasta_com_arquivos_sem_marcador(tmp_path, monkeypatch):
++    from services.demo_setup import prepare_demo_directory
++
++    monkeypatch.setattr(C, "IS_DEMO", True)
++    monkeypatch.setattr(C, "DATA_DIR", tmp_path)
++    (tmp_path / "users.db").write_bytes(b"arquivo preexistente")
++
++    with pytest.raises(RuntimeError, match="já contém arquivos"):
++        prepare_demo_directory()
++
++
++def test_demo_inicializa_custos_com_valores_ficticios(
++    isolated_databases,
++    monkeypatch,
++):
++    from services.cost_settings import (
++        get_cost_parameters,
++        initialize_cost_settings,
++    )
++
++    monkeypatch.setattr(C, "IS_DEMO", True)
++    initialize_cost_settings()
++
++    parametros = get_cost_parameters()
++
++    assert parametros["fuel_prices"]["SP"] == 6.0
++    assert parametros["antt"][3]["ccd"] == 3.0
++    assert parametros["antt"][3]["cc"] == 230.0

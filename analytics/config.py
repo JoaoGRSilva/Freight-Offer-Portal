@@ -1,18 +1,33 @@
 """Recommendation engine parameters. Tune them here, without touching the logic."""
+import os
 from pathlib import Path
+from dotenv import load_dotenv
+
+# Load environment variables before any module reads the data paths.
+load_dotenv()
 
 # ============================================================
-# PATHS
+# ENVIRONMENT AND PATHS
 # ============================================================
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-PARQUET_PATH = BASE_DIR / "data" / "processed" / "baseEA.parquet"
-DB_PATH = BASE_DIR / "data"
+
+APP_ENV = (os.getenv("APP_ENV") or "development").strip().lower()
+if APP_ENV not in {"development", "demo"}:
+    raise RuntimeError(
+        f"APP_ENV inválido: {APP_ENV}. Use 'development' ou 'demo'."
+    )
+
+IS_DEMO = APP_ENV == "demo"
+DATA_DIR = BASE_DIR / ("data_demo" if IS_DEMO else "data")
+
+DB_PATH = DATA_DIR
+PARQUET_PATH = DATA_DIR / "processed" / "baseEA.parquet"
 
 DATABASES = {
     "fretes": DB_PATH / "fretes.db",
     "users": DB_PATH / "users.db",
-    "settings": DB_PATH / "settings.db"
+    "settings": DB_PATH / "settings.db",
 }
 
 

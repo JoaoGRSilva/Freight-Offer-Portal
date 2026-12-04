@@ -66,7 +66,7 @@ EXTENSOES_ACEITAS = {
     ".parquet",
 }
 
-PASTA_UPLOAD = Path("data/entrada")
+PASTA_UPLOAD = C.DATA_DIR / "entrada"
 
 # =====================================
 # CÁLCULO

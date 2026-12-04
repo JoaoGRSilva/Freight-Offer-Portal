@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 import pytest
-
+from analytics import config as C
 from analytics import kpis
 
 
@@ -115,7 +115,7 @@ def test_obter_kpis_chama_parquet_no_caminho_esperado(
 
     kpis.obter_kpis()
 
-    assert chamadas == ["data/processed/baseEA.parquet"]
+    assert chamadas == [C.PARQUET_PATH]
 
 
 # ============================================================
