@@ -1,0 +1,204 @@
+
+/* =========================================================
+   PARÂMETROS DE CUSTOS
+   ========================================================= */
+
+.admin-ui {
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 24px;
+    color: var(--text-color, #263238);
+}
+
+/* Cabeçalho */
+
+.admin-ui > header {
+    margin-bottom: 32px;
+}
+
+.admin-ui > header h1 {
+    margin: 0 0 8px;
+    font-size: 1.8rem;
+    font-weight: 700;
+}
+
+.admin-ui > header p {
+    margin: 0;
+    color: var(--text-muted, #6b7280);
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
+/* Seções */
+
+.admin-ui form > section {
+    margin-bottom: 28px;
+    padding: 24px;
+    background: var(--card-bg, #ffffff);
+    border: 1px solid var(--border-color, #e5e7eb);
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.admin-ui form > section h2 {
+    margin: 0 0 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-color, #e5e7eb);
+    font-size: 1.15rem;
+    font-weight: 600;
+}
+
+/* Tabelas */
+
+.admin-ui .table-responsive {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.admin-ui table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.92rem;
+}
+
+.admin-ui table th,
+.admin-ui table td {
+    padding: 12px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--border-color, #e5e7eb);
+}
+
+.admin-ui table th {
+    background: var(--table-header-bg, #f8fafc);
+    color: var(--text-muted, #475569);
+    font-size: 0.82rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.admin-ui table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.admin-ui table tbody tr:hover {
+    background: var(--table-hover-bg, #f8fafc);
+}
+
+/* Campos de edição */
+
+.admin-ui table input[type="number"] {
+    width: 100%;
+    max-width: 180px;
+    min-width: 100px;
+    padding: 9px 11px;
+    color: var(--text-color, #263238);
+    background: var(--input-bg, #ffffff);
+    border: 1px solid var(--border-color, #d1d5db);
+    border-radius: 7px;
+    font-size: 0.9rem;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.admin-ui table input[type="number"]:hover {
+    border-color: var(--primary-color, #64748b);
+}
+
+.admin-ui table input[type="number"]:focus {
+    outline: none;
+    border-color: var(--primary-color, #2563eb);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+/* Ações */
+
+.admin-ui .form-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 24px;
+}
+
+.admin-ui .form-actions button {
+    padding: 12px 24px;
+    color: #ffffff;
+    background: var(--primary-color, #2563eb);
+    border: none;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.2s;
+}
+
+.admin-ui .form-actions button:hover {
+    background: var(--primary-hover, #1d4ed8);
+    transform: translateY(-1px);
+}
+
+.admin-ui .form-actions button:active {
+    transform: translateY(0);
+}
+
+.admin-ui .form-actions button:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, 0.3);
+    outline-offset: 3px;
+}
+
+/* Mensagens */
+
+.admin-ui .alert {
+    margin-bottom: 24px;
+    padding: 14px 16px;
+    border-radius: 8px;
+    font-size: 0.92rem;
+}
+
+.admin-ui .alert-danger {
+    color: #991b1b;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+}
+
+/* Responsividade */
+
+@media (max-width: 768px) {
+    .admin-ui {
+        padding: 16px;
+    }
+
+    .admin-ui > header h1 {
+        font-size: 1.5rem;
+    }
+
+    .admin-ui form > section {
+        padding: 16px;
+        margin-bottom: 20px;
+    }
+
+    .admin-ui table {
+        min-width: 500px;
+    }
+
+    .admin-ui .form-actions {
+        justify-content: stretch;
+    }
+
+    .admin-ui .form-actions button {
+        width: 100%;
+    }
+}
+
+@media (max-width: 480px) {
+    .admin-ui {
+        padding: 12px;
+    }
+
+    .admin-ui form > section {
+        padding: 12px;
+    }
+
+    .admin-ui table th,
+    .admin-ui table td {
+        padding: 10px;
+    }
+}
